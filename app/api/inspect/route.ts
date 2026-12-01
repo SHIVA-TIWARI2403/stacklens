@@ -5,6 +5,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { inspectCollectedData, DetectedTech } from '@/lib/technologies';
 import { generateArchitectureSummary } from '@/lib/gemini';
+import { extractSocketSecurityInfo, gatherNetworkRecon, SslInfo } from '@/lib/networkRecon';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,15 +16,22 @@ interface SmartFetchResult {
   rawCookies: string[];
   body: string;
   finalUrl: string;
+  redirectCount: number;
+  remoteIp: string | null;
+  ssl: SslInfo;
 }
 
 // Bulletproof Fetcher that supports modern HTTPS + Legacy Government/NIC OpenSSL renegotiation
-function smartFetch(targetUrl: string, maxRedirects = 5): Promise<SmartFetchResult> {
+function smartFetch(
+  targetUrl: string,
+  maxRedirects = 5,
+  redirectCount = 0
+): Promise<SmartFetchResult> {
   return new Promise((resolve, reject) => {
     let parsed: URL;
     try {
       parsed = new URL(targetUrl);
-    } catch (e) {
+    } catch {
       return reject(new Error('Invalid URL format'));
     }
 
@@ -64,9 +72,13 @@ function smartFetch(targetUrl: string, maxRedirects = 5): Promise<SmartFetchResu
           res.headers.location &&
           maxRedirects > 0
         ) {
+          res.resume();
           const nextUrl = new URL(res.headers.location, targetUrl).toString();
-          return resolve(smartFetch(nextUrl, maxRedirects - 1));
+          return resolve(smartFetch(nextUrl, maxRedirects - 1, redirectCount + 1));
         }
+
+        // Extract socket IP and TLS certificate immediately while socket is open
+        const { remoteIp, ssl } = extractSocketSecurityInfo(res.socket, isHttps);
 
         const chunks: Buffer[] = [];
         res.on('data', (chunk) => chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)));
@@ -95,7 +107,10 @@ function smartFetch(targetUrl: string, maxRedirects = 5): Promise<SmartFetchResu
             headers: headersMap,
             rawCookies,
             body: Buffer.concat(chunks).toString('utf-8'),
-            finalUrl: targetUrl
+            finalUrl: targetUrl,
+            redirectCount,
+            remoteIp,
+            ssl
           });
         });
       }
@@ -177,7 +192,6 @@ export async function POST(req: NextRequest) {
     const reconClues: string[] = [];
     let securityScore = 100;
 
-    // Check HSTS
     if (headersMap['strict-transport-security']) {
       reconClues.push('✅ Strict-Transport-Security (HSTS) is actively enforced.');
     } else {
@@ -185,7 +199,6 @@ export async function POST(req: NextRequest) {
       reconClues.push('⚠️ Missing HSTS header (SSL downgrade vulnerability risk).');
     }
 
-    // Check CSP
     if (cspString) {
       reconClues.push('🛡️ Content-Security-Policy (CSP) is implemented & mined for endpoints.');
     } else {
@@ -193,7 +206,6 @@ export async function POST(req: NextRequest) {
       reconClues.push('⚠️ Missing Content-Security-Policy (Vulnerable to XSS injections).');
     }
 
-    // Check Clickjacking (X-Frame-Options)
     const xFrame = headersMap['x-frame-options'];
     if (xFrame) {
       reconClues.push(`🔒 Clickjacking defense active: "X-Frame-Options: ${xFrame}".`);
@@ -202,7 +214,6 @@ export async function POST(req: NextRequest) {
       reconClues.push('⚠️ Missing X-Frame-Options (Vulnerable to iframe clickjacking).');
     }
 
-    // Server Disclosure Check
     const serverHeader = headersMap['server'];
     if (serverHeader) {
       reconClues.push(`🔍 Server banner disclosed: "${serverHeader}".`);
@@ -240,9 +251,33 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // Generate Architectural AI Breakdown
-    const architecture = await generateArchitectureSummary(parsedUrl.hostname, detected);
+    // Run AI Breakdown and Network/IP/SSL Recon in parallel
+    const [architecture, network] = await Promise.all([
+      generateArchitectureSummary(parsedUrl.hostname, detected),
+      gatherNetworkRecon(
+        fetchResult.finalUrl,
+        fetchResult.remoteIp,
+        fetchResult.ssl,
+        fetchResult.redirectCount
+      )
+    ]);
+
+    // Incorporate SSL health into Security Audit
+    if (!network.ssl.enabled) {
+      securityScore -= 25;
+      reconClues.push('⚠️ Unencrypted HTTP connection (No SSL/TLS certificate).');
+    } else if (network.ssl.isExpired) {
+      securityScore -= 30;
+      reconClues.push('🚨 SSL Certificate has EXPIRED!');
+    } else if (network.ssl.issuer) {
+      const daysText = network.ssl.daysRemaining !== null ? ` (${network.ssl.daysRemaining}d remaining)` : '';
+      reconClues.push(
+        `🔐 Valid ${network.ssl.protocol || 'TLS'} certificate by ${network.ssl.issuer}${daysText}.`
+      );
+    }
+
     const scanTimeMs = Date.now() - startTime;
+    const finalScore = Math.max(20, securityScore);
 
     return NextResponse.json({
       url: parsedUrl.toString(),
@@ -253,9 +288,10 @@ export async function POST(req: NextRequest) {
       detected,
       categories,
       architecture,
+      network,
       recon: {
-        securityScore: Math.max(20, securityScore),
-        grade: securityScore >= 80 ? 'A' : securityScore >= 60 ? 'B' : 'C',
+        securityScore: finalScore,
+        grade: finalScore >= 80 ? 'A' : finalScore >= 60 ? 'B' : 'C',
         clues: reconClues,
         cookiesCount: cookies.length,
         scriptsCount: scriptSources.length

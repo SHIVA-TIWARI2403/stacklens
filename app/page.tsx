@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Navbar from '@/components/Navbar';
 import TechCard from '@/components/TechCard';
 import ArchitectureBreakdown from '@/components/ArchitectureBreakdown';
+import ServerSslPanel from '@/components/ServerSslPanel';
 import CompareView, { ScanResult } from '@/components/CompareView';
 import { Search, Globe, ArrowRight, Loader2, AlertCircle, Clock, CheckCircle, ShieldAlert, Sparkles, Shield, Binary, Eye, Lock, Swords, LayoutList } from 'lucide-react';
 import { DetectedTech } from '@/lib/technologies';
@@ -392,6 +393,11 @@ export default function Home() {
                 </span>
               </div>
             </div>
+
+            {/* SERVER ORIGIN, IP & SSL CERTIFICATE TRACKER */}
+            {result.network && (
+              <ServerSslPanel network={result.network} hostname={result.hostname} />
+            )}
 
             {/* HACKER RECONNAISSANCE AUDIT PANEL */}
             <div className="rounded-2xl bg-zinc-950/80 border border-zinc-800 p-5">

@@ -1,10 +1,13 @@
 <h1 align="center">🔍 StackLens — Hacker-Grade Web Tech & Architecture Inspector</h1>
 
 <p align="center">
-  <b>Uncover the full engineering stack, reverse proxies, CSP forensic policies, and security posture of any website in seconds.</b>
+  <b>Uncover the full engineering stack, reverse proxies, CSP forensic policies, server location, IP, SSL certificate health, and security posture of any website in seconds.</b>
 </p>
 
 <p align="center">
+  <a href="https://stacklens-coral.vercel.app" target="_blank">
+    <img src="https://img.shields.io/badge/Live_Demo-stacklens--coral.vercel.app-4F46E5?style=for-the-badge&logo=vercel&logoColor=white" alt="Live Demo" />
+  </a>
   <img src="https://img.shields.io/badge/Next.js_14-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js" />
   <img src="https://img.shields.io/badge/React_18-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React" />
   <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -34,13 +37,17 @@
 * **Content-Security-Policy (CSP) Mining:** Deconstructs modern CSP policies to discover private APIs, WebSockets, cloud analytics, and payment gateways (Stripe, Razorpay, Paytm, Google Maps, New Relic, Datadog).
 * **DOM & Script Bundles:** Detects React, React Native for Web, Next.js (`__NEXT_DATA__`), Nuxt (`__NUXT_DATA__`), Vue, Angular, SvelteKit, Webflow, Shopify, WordPress.
 
-### 🛡️ 2. Security Posture Audit
+### 🌍 3. Server Origin, IP Geolocation & SSL Tracker
+* **Real IP & Network Intel:** Resolves server IPv4/IPv6 addresses, ISP/Hosting Org, ASN, server city/region/country with flag, and authoritative DNS nameservers.
+* **SSL / TLS Certificate Health:** Extracts TLS protocol (`TLSv1.3`), cipher suite, Certificate Authority issuer, SAN count, issue/expiry dates, and days-remaining lifespan progress bar.
+
+### 🛡️ 4. Security Posture Audit
 * Evaluates **Strict-Transport-Security (HSTS)** implementation.
 * Checks for **Clickjacking Defense (`X-Frame-Options`)**.
 * Detects **Server Banner Leaks** and exposed infrastructure identifiers.
 * Calculates a dynamic **Security Grade (A, B, C)** with intercepted forensic metrics.
 
-### 🤖 3. AI Architectural Intelligence
+### 🤖 5. AI Architectural Intelligence
 * Built-in integration with **Google Gemini 1.5 Flash API** (with smart offline heuristic fallback).
 * Explains the overarching architecture, Frontend role, Backend & API handling, and provides practical **Clone Guidance** for developers.
 

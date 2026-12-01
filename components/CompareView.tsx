@@ -1,7 +1,8 @@
 import React from 'react';
-import { Trophy, Zap, Shield, ExternalLink, ArrowRight, CheckCircle2, AlertTriangle, Layers, Sparkles } from 'lucide-react';
+import { Trophy, Zap, Layers, Sparkles, Globe2, Lock } from 'lucide-react';
 import { DetectedTech } from '@/lib/technologies';
 import { ArchitectureSummary } from '@/lib/gemini';
+import type { NetworkReconInfo } from '@/lib/networkRecon';
 
 export interface ScanResult {
   url: string;
@@ -12,6 +13,7 @@ export interface ScanResult {
   detected: DetectedTech[];
   categories: Record<string, DetectedTech[]>;
   architecture: ArchitectureSummary;
+  network?: NetworkReconInfo;
   recon: {
     securityScore: number;
     grade: string;
@@ -149,6 +151,55 @@ export default function CompareView({ siteA, siteB }: CompareViewProps) {
           </div>
         </div>
       </div>
+
+      {/* 🌍 SERVER ORIGIN, IP & SSL COMPARISON */}
+      {(siteA.network || siteB.network) && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {[
+            { site: siteA, border: 'border-indigo-500/30', badge: 'text-indigo-300 bg-indigo-500/10 border-indigo-500/30' },
+            { site: siteB, border: 'border-cyan-500/30', badge: 'text-cyan-300 bg-cyan-500/10 border-cyan-500/30' }
+          ].map(({ site, border, badge }) => {
+            const net = site.network;
+            const loc = net ? [net.geo.city, net.geo.country].filter(Boolean).join(', ') : '';
+            return (
+              <div key={site.hostname} className={`rounded-2xl bg-zinc-950/80 border ${border} p-5 space-y-3 text-xs`}>
+                <div className="flex items-center justify-between pb-2.5 border-b border-zinc-800/80">
+                  <span className="font-mono font-semibold text-white flex items-center gap-2">
+                    <Globe2 className="w-4 h-4 text-cyan-400" />
+                    {site.hostname}
+                  </span>
+                  <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${badge}`}>
+                    {net?.geo.ip || 'No IP'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500">Server Location</span>
+                  <span className="text-zinc-200 font-medium">
+                    {loc ? `${net?.geo.flag ? net.geo.flag + ' ' : ''}${loc}` : 'Unavailable'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500">Host / ISP</span>
+                  <span className="text-zinc-300 truncate max-w-[60%] text-right">
+                    {net?.geo.org || net?.geo.isp || 'Unknown'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-zinc-500 flex items-center gap-1">
+                    <Lock className="w-3 h-3 text-emerald-400" />
+                    SSL Certificate
+                  </span>
+                  <span className="text-zinc-200 font-mono text-[11px] text-right">
+                    {net?.ssl.enabled
+                      ? `${net.ssl.issuer || 'TLS'}${net.ssl.daysRemaining !== null ? ` (${net.ssl.daysRemaining}d left)` : ''}`
+                      : 'No HTTPS'}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* 📊 CATEGORY-BY-CATEGORY SIDE-BY-SIDE BREAKDOWN */}
       <div className="space-y-4">
